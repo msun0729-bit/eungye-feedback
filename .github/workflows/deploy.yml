@@ -1,0 +1,54 @@
+# main에 올라오면 구글 Apps Script에 코드를 올리고, 같은 웹 앱 주소에 새 버전으로 배포합니다.
+name: 구글 웹 앱 배포
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps-script/**"
+      - "index.html"
+      - "tools/**"
+      - ".github/workflows/deploy.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      # 웹 앱 주소 https://script.google.com/macros/s/<여기>/exec 의 <여기> 부분
+      DEPLOYMENT_ID: AKfycbxx-841PwVUT3wX9A7A0qhOK265rQY2LWOwGCjzzHHJUYaHIEhX8Fr9H3ip8afTTqUIRg
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 준비 상태 확인
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ]; then
+            echo "::error::GitHub 저장소 Secrets에 CLASPRC_JSON이 없어요. README의 「자동 배포 설정」을 따라 등록해 주세요."
+            exit 1
+          fi
+          if ! grep -q '"scriptId": "[^"]\+"' apps-script/.clasp.json; then
+            echo "::error::apps-script/.clasp.json에 스크립트 ID가 비어 있어요."
+            exit 1
+          fi
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 화면을 Code.gs에 넣기
+        run: python3 tools/build.py
+
+      - name: 구글에 코드 올리기
+        working-directory: apps-script
+        run: npx --yes @google/clasp@2.4.2 push --force
+
+      - name: 같은 주소로 새 버전 배포
+        working-directory: apps-script
+        run: npx --yes @google/clasp@2.4.2 deploy --deploymentId "$DEPLOYMENT_ID" --description "GitHub ${GITHUB_SHA::7}"

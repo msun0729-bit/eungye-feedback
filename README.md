@@ -33,12 +33,32 @@
 1. 저장소 **Settings → Pages**에서 Branch를 **main / (root)**로 고르고 Save를 누릅니다.
 2. `config.js`의 따옴표 안에 위 웹 앱 URL을 넣고 커밋합니다.
 
+## 자동 배포 설정 (처음 한 번)
+설정해 두면 이 저장소의 main에 코드가 올라올 때마다 GitHub Actions가 구글 웹 앱을 **같은 주소 그대로 새 버전으로** 배포합니다. Apps Script에 붙여 넣거나 「배포 관리 → 새 버전」을 누를 필요가 없어집니다.
+
+1. **Apps Script API 켜기**: https://script.google.com/home/usersettings 에서 「Google Apps Script API」를 **사용**으로 바꿉니다.
+2. **스크립트 ID 알려 주기**: Apps Script 편집기 왼쪽 **톱니(프로젝트 설정) → ID → 스크립트 ID**를 복사해 `apps-script/.clasp.json`의 `scriptId`에 넣습니다. (Claude에게 알려 주면 대신 넣어 줍니다. 비밀번호가 아니라 괜찮습니다.)
+3. **로그인 정보 만들기** (컴퓨터에서 한 번):
+   1. https://nodejs.org 에서 **LTS** 버전을 설치합니다.
+   2. Windows는 **PowerShell**, Mac은 **터미널**을 열고 아래를 입력합니다. 브라우저가 열리면 원장 구글 계정으로 **허용**합니다.
+      ```
+      npx @google/clasp@2.4.2 login
+      ```
+   3. 만들어진 파일을 엽니다.
+      - Windows: `notepad $HOME\.clasprc.json`
+      - Mac: `open -e ~/.clasprc.json`
+   4. 내용을 **전부** 복사합니다. 이 내용은 비밀번호와 같으니 채팅이나 메신저에 붙여 넣지 마세요.
+4. **GitHub에 비밀로 등록**: 저장소 **Settings → Secrets and variables → Actions → New repository secret**에서 이름은 `CLASPRC_JSON`, 값은 방금 복사한 내용을 넣고 저장합니다.
+5. 저장소 **Actions** 탭에서 「구글 웹 앱 배포」를 골라 **Run workflow**를 누르면 첫 배포가 됩니다. 초록 체크가 뜨면 끝입니다.
+
+> 로그인 정보는 GitHub Secrets에만 저장되고 저장소 파일이나 Actions 기록에는 보이지 않습니다. 더 쓰지 않으려면 https://myaccount.google.com/permissions 에서 「clasp」 접근을 해제하세요.
+
 ## AI 초안 켜기 (선택)
 `console.anthropic.com`에서 API 키를 만든 뒤, 시트 메뉴 **피드백 리뷰 → 3. AI 초안용 API 키 등록**에 붙여 넣거나, 편집기 왼쪽 톱니(프로젝트 설정) → **스크립트 속성**에 이름 `ANTHROPIC_API_KEY`로 추가합니다. 키는 원장 구글 계정의 스크립트 속성에만 저장되고 이 저장소나 선생님 화면에는 나오지 않습니다. 키가 없어도 다른 기능은 모두 쓸 수 있습니다.
 
 ## 고칠 때
 - **화면을 바꿀 때**: `index.html`을 고친 뒤 `python3 tools/build.py`로 `Code.gs`에 다시 넣습니다. (GitHub Pages를 쓰면 그 주소에는 커밋만으로 반영됩니다.)
-- **`Code.gs`를 바꿀 때**: Apps Script에 다시 붙여 넣은 뒤 **배포 → 배포 관리 → 연필 → 버전: 새 버전 → 배포**를 누릅니다. 주소는 그대로입니다.
+- **`Code.gs`를 바꿀 때**: 자동 배포를 설정했다면 main에 올리기만 하면 됩니다. 설정 전이라면 Apps Script에 다시 붙여 넣은 뒤 **배포 → 배포 관리 → 연필 → 버전: 새 버전 → 배포**를 누릅니다. 주소는 그대로입니다.
 - **선생님이 그만두면**: 「선생님」 시트에서 그 줄의 접속코드를 지웁니다.
 
 ## 개인정보
