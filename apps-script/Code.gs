@@ -20,24 +20,7 @@ const HEAD = {
 const OWNER = '원장';
 const TEXT_FIELDS = ['progress', 'good', 'issue', 'next', 'hw', 'draft'];
 
-/* ---------- 시트 메뉴 ---------- */
-
-/** 시트 화면이면 알림 창, 편집기에서 실행했으면 실행 로그에 남깁니다. */
-function alert_(m) {
-  try { SpreadsheetApp.getUi().alert(m); } catch (e) { Logger.log(m); }
-}
-
-function onOpen() {
-  try { SpreadsheetApp.getUi(); } catch (e) {
-    Logger.log('이 함수는 시트를 열 때 메뉴를 만드는 함수예요. 편집기 위쪽 함수 목록에서 「setup」을 골라 실행해 주세요.');
-    return;
-  }
-  SpreadsheetApp.getUi().createMenu('피드백 리뷰')
-    .addItem('1. 처음 설정', 'setup')
-    .addItem('2. 선생님 접속코드 만들기', 'makeCodes')
-    .addItem('3. AI 초안용 API 키 등록', 'setApiKey')
-    .addToUi();
-}
+/* ---------- 처음 설정 (편집기에서 setup을 골라 실행) ---------- */
 
 function setup() {
   const props = PropertiesService.getScriptProperties();
@@ -85,6 +68,23 @@ function makeCodes() {
     }
   }
   alert_(n ? '접속코드 ' + n + '개를 만들었어요. 「선생님」 시트에서 확인해 각자에게 따로 전해 주세요.' : '새로 만들 접속코드가 없어요. 「선생님」 시트에 이름을 먼저 적어 주세요.');
+}
+
+/** 시트 화면이면 알림 창, 편집기에서 실행했으면 실행 로그에 남깁니다. */
+function alert_(m) {
+  try { SpreadsheetApp.getUi().alert(m); } catch (e) { Logger.log(m); }
+}
+
+function onOpen() {
+  try { SpreadsheetApp.getUi(); } catch (e) {
+    Logger.log('이 함수는 시트를 열 때 메뉴를 만드는 함수예요. 편집기 위쪽 함수 목록에서 「setup」을 골라 실행해 주세요.');
+    return;
+  }
+  SpreadsheetApp.getUi().createMenu('피드백 리뷰')
+    .addItem('1. 처음 설정', 'setup')
+    .addItem('2. 선생님 접속코드 만들기', 'makeCodes')
+    .addItem('3. AI 초안용 API 키 등록', 'setApiKey')
+    .addToUi();
 }
 
 function setApiKey() {
