@@ -85,6 +85,11 @@ body.has-sel .list,body.has-sel #filters{display:none}body:not(.has-sel) .ed{dis
 .login h2{margin:0 0 6px;font-size:24px}
 .who{font-size:14px;opacity:.85}
 .who button{background:transparent;color:var(--onnavy);border-color:#ffffff40;padding:4px 12px;min-height:36px;margin-left:8px}
+.card{background:var(--panel);border-radius:12px;padding:16px 18px;margin-top:16px}
+.card h3{margin:0 0 10px;font-size:18px}
+.one{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,.8fr) minmax(0,1fr);gap:10px}
+.one #nBook{grid-column:1/3}
+@media(max-width:520px){.one{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.one #nName{grid-column:1/-1}.one #nBook{grid-column:1/-1}.one #addOne{grid-column:1/-1}}
 .ro{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;white-space:pre-wrap;min-height:44px}
 </style>
 </head>
@@ -111,10 +116,12 @@ body.has-sel .list,body.has-sel #filters{display:none}body:not(.has-sel) .ed{dis
 </header>
 <main id="main">
   <form class="login" id="login">
-    <h2>접속코드를 넣어 주세요</h2>
-    <p class="muted" style="margin:0">원장님께 받은 숫자 코드예요. 이 기기에서는 다음부터 자동으로 들어옵니다.</p>
+    <h2>선생님을 고르고 접속코드를 넣어 주세요</h2>
+    <p class="muted" style="margin:0">접속코드는 원장님께 받은 번호예요. 이 기기에서는 다음부터 자동으로 들어옵니다.</p>
+    <label for="whoSel">선생님</label>
+    <select id="whoSel"><option value="">불러오는 중…</option></select>
     <label for="code">접속코드</label>
-    <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="예: 0620">
+    <input id="code" type="password" inputmode="numeric" autocomplete="off" autocapitalize="characters" spellcheck="false">
     <div class="row"><button class="pri" type="submit" id="loginBtn">들어가기</button><span class="muted" id="loginMsg"></span></div>
   </form>
 </main>
@@ -141,7 +148,7 @@ const monday=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.se
 const md=d=>`${d.getMonth()+1}.${d.getDate()}`;
 
 const LS={get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},set:(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}}};
-let CODE=LS.get('fbCode')||'',ME=null;
+let CODE=(()=>{const v=LS.get('fbCode');if(!v)return '';try{const o=JSON.parse(v);return o&&typeof o==='object'?o:v}catch(e){return v}})(),ME=null;
 let S={wk:ymd(monday(new Date())),sel:null,view:'all',teacher:''};
 let students=[],fb={},teacherList=[],loaded=false,editingSid=null,timer=null,q=Promise.resolve(),delArm=null,busy=false;
 
@@ -181,7 +188,7 @@ function renderList(){
   if(!loaded){box.innerHTML='<p class="empty">불러오는 중…</p>';return}
   if(!students.length){box.innerHTML=isOwner()?'<p class="empty">아직 학생이 없어요.<br><button class="pri" id="goMgr" style="margin-top:12px">학생 등록하기</button></p>':'<p class="empty">담당 학생이 없어요.<br>원장님께 학생 명단의 담임 이름을 확인해 달라고 해 주세요.</p>';return}
   if(!l.length){box.innerHTML=`<p class="empty">${S.view==='review'?'검토할 피드백이 없어요.':S.view==='send'?'발송 대기 중인 피드백이 없어요.':'모두 끝났어요.'}</p>`;return}
-  box.innerHTML=l.map(s=>{const k=st(s.id);return `<button class="item" data-sid="${esc(s.id)}" aria-current="${s.id===S.sel}"><span><b>${esc(s.name)}</b><small>${esc([s.grade,s.cls,s.teacher&&s.teacher+' 담임'].filter(Boolean).join(' · '))}</small></span><span class="chip" style="--c:${COL[k]}">${ST[k]}</span></button>`}).join('');
+  box.innerHTML=l.map(s=>{const k=st(s.id);return `<button class="item" data-sid="${esc(s.id)}" aria-current="${s.id===S.sel}"><span><b>${esc(s.name)}</b><small>${esc([s.grade,s.teacher&&s.teacher+' 담임',s.book].filter(Boolean).join(' · '))}</small></span><span class="chip" style="--c:${COL[k]}">${ST[k]}</span></button>`}).join('');
 }
 
 const student=()=>students.find(s=>s.id===S.sel);
@@ -194,7 +201,7 @@ function renderEditor(){
   const d=fb[s.id]||{};
   ed.innerHTML=`
   <button class="back" id="back">← 목록</button>
-  <h2>${esc(s.name)} <span class="muted">${esc([s.grade,s.cls].filter(Boolean).join(' '))}</span></h2>
+  <h2>${esc(s.name)} <span class="muted">${esc([s.grade,s.book].filter(Boolean).join(' · '))}</span></h2>
   <div class="steps" id="steps"></div>
   <div id="prevBox"></div>
   <h3>1. 수업 기록 <span class="muted">선생님</span></h3>
@@ -289,21 +296,42 @@ async function generate(){
 
 function setStatus(k){const s=student();if(!s)return;if(timer){clearTimeout(timer);timer=null}save(s.id,{...fields(),status:k});patchEditor()}
 
+const GRADES=['초1','초2','초3','초4','초5','초6','중1','중2','중3','고1','고2','고3'];
 function renderMgr(){
   document.body.classList.remove('has-sel');
-  const l=scoped(),keep=$('bulk')?.value||'';
+  const l=scoped(),keep={};
+  for(const k of ['bulk','nName','nGrade','nTeacher','nBook'])if($(k))keep[k]=$(k).value;
+  const lastG=keep.nGrade||LS.get('fbGrade')||'초5',lastT=keep.nTeacher||LS.get('fbTeacher')||'';
   $('main').innerHTML=`<section class="mgr">
   <h2 style="margin:0 0 4px">학생 관리</h2>
-  <p class="muted" style="margin:0">한 줄에 한 명씩 <b>이름, 학년, 반, 담임</b> 순서로 붙여 넣으세요. 담임 이름은 「선생님」 시트의 이름과 똑같이 적어야 그 선생님 화면에 보여요.</p>
-  <label for="bulk">새 학생</label>
-  <textarea id="bulk" rows="5" placeholder="김은계, 초3, 월수금반, 박선생&#10;이소래, 중1, 화목반, 원장"></textarea>
-  <div class="row"><button class="pri" id="addBulk">추가하기</button><button id="backMain">피드백으로 돌아가기</button></div>
-  ${students.length?`<table class="stack"><thead><tr><th>이름</th><th>학년</th><th>반</th><th>담임</th><th></th></tr></thead><tbody>
-  ${l.map(s=>`<tr><td>${esc(s.name)}</td><td>${esc(s.grade)}</td><td>${esc(s.cls)}</td><td>${esc(s.teacher)}${s.teacher&&!teacherList.includes(s.teacher)?' <span style="color:var(--red)">(선생님 시트에 없음)</span>':''}</td><td><button class="del" data-sid="${esc(s.id)}">삭제</button></td></tr>`).join('')}
+  <div class="card">
+    <h3>학생 한 명 추가</h3>
+    <form id="oneForm" class="one">
+      <input id="nName" placeholder="이름" aria-label="이름" autocomplete="off">
+      <select id="nGrade" aria-label="학년">${GRADES.map(g=>`<option${g===lastG?' selected':''}>${g}</option>`).join('')}</select>
+      <select id="nTeacher" aria-label="담임">${teacherList.map(t=>`<option${t===lastT?' selected':''}>${esc(t)}</option>`).join('')||'<option value="">선생님 시트에 이름을 먼저 적어 주세요</option>'}</select>
+      <input id="nBook" placeholder="지정교재 (예: 딱풀리는수학 5-2)" aria-label="지정교재" autocomplete="off">
+      <button class="pri" type="submit" id="addOne">추가</button>
+    </form>
+  </div>
+  <div class="card">
+    <h3>여러 명 한 번에 붙여넣기</h3>
+    <textarea id="bulk" rows="5" aria-label="여러 명 붙여넣기" placeholder="한 줄에 한 명: 이름,학년,담임,지정교재&#10;예) 김서아,초5,김미선,딱풀리는수학 5-2"></textarea>
+    <div class="row"><button class="pri" id="addBulk">한 번에 추가</button></div>
+  </div>
+  <p class="muted">담임 이름은 「선생님」 시트의 이름과 똑같아야 그 선생님 화면에 보여요.</p>
+  ${students.length?`<table class="stack"><thead><tr><th>이름</th><th>학년</th><th>담임</th><th>지정교재</th><th></th></tr></thead><tbody>
+  ${l.map(s=>`<tr><td data-l="이름">${esc(s.name)}</td><td data-l="학년">${esc(s.grade)}</td><td data-l="담임">${esc(s.teacher)}${s.teacher&&!teacherList.includes(s.teacher)?' <span style="color:var(--red)">(선생님 시트에 없음)</span>':''}</td><td data-l="지정교재">${esc(s.book)}</td><td data-l=""><button class="del" data-sid="${esc(s.id)}">삭제</button></td></tr>`).join('')}
   </tbody></table>`:'<p class="empty">등록된 학생이 없어요.</p>'}
-  <p class="muted">학생 정보를 고치려면 구글 시트의 「학생」 시트에서 바로 고쳐도 됩니다. 고친 뒤 여기서 새로고침을 눌러 주세요.</p>
+  <div class="row"><button id="backMain">피드백으로 돌아가기</button></div>
+  <p class="muted">학생 정보를 고치려면 구글 시트의 「학생」 시트에서 바로 고쳐도 됩니다. 고친 뒤 새로고침을 눌러 주세요.</p>
   </section>`;
-  $('bulk').value=keep;
+  for(const k in keep)if($(k)&&k!=='nGrade'&&k!=='nTeacher')$(k).value=keep[k];
+}
+
+function addRows(rows,btn,done){
+  if(!rows.length)return;btn.disabled=true;
+  call('addStudents',{rows}).then(n=>{done();toast(`${n}명 추가했어요`);refresh()}).catch(e=>toast(msg(e))).finally(()=>btn.disabled=false);
 }
 
 const shell=()=>{$('main').innerHTML='<div class="list" id="list"></div><section class="ed" id="ed"></section>';editingSid=null};
@@ -338,15 +366,27 @@ function enter(){
 }
 function logout(){CODE='';ME=null;LS.set('fbCode',null);location.reload()}
 
-async function login(code){
-  CODE=code.trim().toUpperCase();
+async function login(cred){
+  CODE=cred;
   $('loginMsg').textContent='확인 중…';$('loginBtn').disabled=true;
-  try{ME=await call('me');LS.set('fbCode',CODE);enter()}
-  catch(e){$('loginMsg').textContent=msg(e);LS.set('fbCode',null);CODE=''}
+  try{ME=await call('me');LS.set('fbCode',JSON.stringify(CODE));enter()}
+  catch(e){$('loginMsg').textContent=msg(e);LS.set('fbCode',null);CODE='';if(!$('whoSel').value)loadNames()}
   finally{if($('loginBtn'))$('loginBtn').disabled=false}
 }
+async function loadNames(){
+  const sel=$('whoSel');
+  try{
+    const list=await call('names');
+    sel.innerHTML='<option value="">이름을 골라 주세요</option>'+list.map(n=>`<option>${esc(n)}</option>`).join('');
+    const last=LS.get('fbName');if(last&&list.includes(last))sel.value=last;
+  }catch(e){sel.innerHTML='<option value="">목록을 못 불러왔어요</option>';$('loginMsg').textContent=msg(e)}
+}
 
-$('login').addEventListener('submit',e=>{e.preventDefault();if($('code').value.trim())login($('code').value)});
+$('login').addEventListener('submit',e=>{e.preventDefault();
+  const name=$('whoSel').value,code=$('code').value.trim();
+  if(!name){$('loginMsg').textContent='선생님 이름을 골라 주세요.';$('whoSel').focus();return}
+  if(!code){$('loginMsg').textContent='접속코드를 넣어 주세요.';$('code').focus();return}
+  LS.set('fbName',name);login({name,code:code.toUpperCase()})});
 
 document.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b||!ME)return;
@@ -371,9 +411,14 @@ document.addEventListener('click',e=>{
     case 'copy':{const t=$('f_draft').value;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('복사했어요. 카톡에 붙여 넣으세요')).catch(()=>{$('f_draft').select();try{document.execCommand('copy');toast('복사했어요')}catch(x){toast('선택된 문구를 직접 복사해 주세요')}});break}
     case 'addBulk':{
       const rows=$('bulk').value.split('\n').map(l=>l.split(/[,\t]/).map(x=>x.trim())).filter(a=>a[0]);
-      if(!rows.length)break;b.disabled=true;
-      call('addStudents',{rows}).then(n=>{$('bulk').value='';toast(`${n}명 추가했어요`);refresh()}).catch(e=>toast(msg(e))).finally(()=>b.disabled=false);break}
+      addRows(rows,b,()=>{$('bulk').value=''});break}
   }
+});
+document.addEventListener('submit',e=>{
+  if(e.target.id!=='oneForm')return;e.preventDefault();
+  const name=$('nName').value.trim();if(!name){toast('이름을 적어 주세요');$('nName').focus();return}
+  LS.set('fbGrade',$('nGrade').value);LS.set('fbTeacher',$('nTeacher').value);
+  addRows([[name,$('nGrade').value,$('nTeacher').value,$('nBook').value.trim()]],$('addOne'),()=>{$('nName').value='';$('nBook').value='';$('nName').focus()});
 });
 document.addEventListener('input',e=>{
   if(!e.target.dataset?.f)return;
@@ -386,7 +431,7 @@ $('teacher').addEventListener('change',e=>{S.teacher=e.target.value;renderAll()}
 addEventListener('beforeunload',e=>{if(timer){collect();e.preventDefault();e.returnValue=''}});
 setInterval(()=>{if(ME&&!timer&&document.visibilityState==='visible')refresh()},60000);
 
-if(CODE)login(CODE);
+if(CODE)login(CODE);else loadNames();
 }
 </script>
 </body>
