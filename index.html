@@ -112,9 +112,9 @@ body.has-sel .list,body.has-sel #filters{display:none}body:not(.has-sel) .ed{dis
 <main id="main">
   <form class="login" id="login">
     <h2>접속코드를 넣어 주세요</h2>
-    <p class="muted" style="margin:0">원장님께 받은 8자리 코드예요. 이 기기에서는 다음부터 자동으로 들어옵니다.</p>
+    <p class="muted" style="margin:0">원장님께 받은 숫자 코드예요. 이 기기에서는 다음부터 자동으로 들어옵니다.</p>
     <label for="code">접속코드</label>
-    <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="예: K7MP3QXA">
+    <input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="예: 0620">
     <div class="row"><button class="pri" type="submit" id="loginBtn">들어가기</button><span class="muted" id="loginMsg"></span></div>
   </form>
 </main>
@@ -153,7 +153,7 @@ const call=(a,p)=>{
     .catch(()=>{throw new Error('인터넷 연결을 확인해 주세요.')})
     .then(r=>r.json()).then(r=>{if(r.err)throw new Error(r.err);return r.ok});
 };
-const msg=e=>String(e?.message||e).replace(/^Exception:\s*/,'');
+const msg=e=>String(e?.message||e).replace(/^(Exception|Error):\s*/,'');
 const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2600)};
 const st=sid=>fb[sid]?.status||'none';
 const isOwner=()=>ME?.role==='원장';
