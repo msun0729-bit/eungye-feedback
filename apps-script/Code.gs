@@ -40,8 +40,15 @@ function onOpen() {
 }
 
 function setup() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  PropertiesService.getScriptProperties().setProperty('SHEET_ID', ss.getId());
+  const props = PropertiesService.getScriptProperties();
+  let ss = SpreadsheetApp.getActiveSpreadsheet();
+  if (!ss) {
+    // script.google.com에서 따로 만든 프로젝트라 붙어 있는 시트가 없을 때: 새 시트를 만들어 연결
+    const id = props.getProperty('SHEET_ID');
+    ss = id ? SpreadsheetApp.openById(id) : SpreadsheetApp.create('주간 피드백 리뷰');
+    Logger.log('기록용 시트 주소: ' + ss.getUrl());
+  }
+  props.setProperty('SHEET_ID', ss.getId());
   Object.keys(HEAD).forEach(function (name) {
     const sh = ss.getSheetByName(name) || ss.insertSheet(name);
     // 모든 칸을 글자로 저장 (날짜·수식으로 바뀌지 않게)
@@ -57,7 +64,7 @@ function setup() {
   const def = ss.getSheetByName('시트1') || ss.getSheetByName('Sheet1');
   if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
   makeCodes();
-  alert_('처음 설정이 끝났어요. 시트 아래쪽 탭에서 「선생님」「학생」「피드백」을 확인해 주세요.');
+  alert_('처음 설정이 끝났어요. 시트 아래쪽 탭에서 「선생님」「학생」「피드백」을 확인해 주세요.\n시트 주소: ' + ss.getUrl());
 }
 
 function makeCodes() {
@@ -73,6 +80,7 @@ function makeCodes() {
       used[c] = 1;
       sh.getRange(i + 1, 3).setValue(c);
       if (!v[i][1]) sh.getRange(i + 1, 2).setValue('선생님');
+      Logger.log(v[i][0] + ' 접속코드: ' + c);
       n++;
     }
   }
@@ -82,7 +90,7 @@ function makeCodes() {
 function setApiKey() {
   let ui;
   try { ui = SpreadsheetApp.getUi(); } catch (e) {
-    Logger.log('API 키 등록은 시트 화면 메뉴(피드백 리뷰 → 3)에서 해 주세요.');
+    Logger.log('API 키 등록은 시트 화면 메뉴(피드백 리뷰 → 3)에서 하거나, 편집기 왼쪽 톱니(프로젝트 설정) → 스크립트 속성에 이름 ANTHROPIC_API_KEY로 추가해 주세요.');
     return;
   }
   const r = ui.prompt('AI 초안용 API 키', 'Claude Console(console.anthropic.com)에서 만든 API 키를 붙여 넣어 주세요.\n비워 두고 확인을 누르면 키를 지웁니다.', ui.ButtonSet.OK_CANCEL);
