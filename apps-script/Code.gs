@@ -22,7 +22,16 @@ const TEXT_FIELDS = ['progress', 'good', 'issue', 'next', 'hw', 'draft'];
 
 /* ---------- 시트 메뉴 ---------- */
 
+/** 시트 화면이면 알림 창, 편집기에서 실행했으면 실행 로그에 남깁니다. */
+function alert_(m) {
+  try { SpreadsheetApp.getUi().alert(m); } catch (e) { Logger.log(m); }
+}
+
 function onOpen() {
+  try { SpreadsheetApp.getUi(); } catch (e) {
+    Logger.log('이 함수는 시트를 열 때 메뉴를 만드는 함수예요. 편집기 위쪽 함수 목록에서 「setup」을 골라 실행해 주세요.');
+    return;
+  }
   SpreadsheetApp.getUi().createMenu('피드백 리뷰')
     .addItem('1. 처음 설정', 'setup')
     .addItem('2. 선생님 접속코드 만들기', 'makeCodes')
@@ -48,6 +57,7 @@ function setup() {
   const def = ss.getSheetByName('시트1') || ss.getSheetByName('Sheet1');
   if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
   makeCodes();
+  alert_('처음 설정이 끝났어요. 시트 아래쪽 탭에서 「선생님」「학생」「피드백」을 확인해 주세요.');
 }
 
 function makeCodes() {
@@ -66,11 +76,15 @@ function makeCodes() {
       n++;
     }
   }
-  SpreadsheetApp.getUi().alert(n ? '접속코드 ' + n + '개를 만들었어요. 「선생님」 시트에서 확인해 각자에게 따로 전해 주세요.' : '새로 만들 접속코드가 없어요. 「선생님」 시트에 이름을 먼저 적어 주세요.');
+  alert_(n ? '접속코드 ' + n + '개를 만들었어요. 「선생님」 시트에서 확인해 각자에게 따로 전해 주세요.' : '새로 만들 접속코드가 없어요. 「선생님」 시트에 이름을 먼저 적어 주세요.');
 }
 
 function setApiKey() {
-  const ui = SpreadsheetApp.getUi();
+  let ui;
+  try { ui = SpreadsheetApp.getUi(); } catch (e) {
+    Logger.log('API 키 등록은 시트 화면 메뉴(피드백 리뷰 → 3)에서 해 주세요.');
+    return;
+  }
   const r = ui.prompt('AI 초안용 API 키', 'Claude Console(console.anthropic.com)에서 만든 API 키를 붙여 넣어 주세요.\n비워 두고 확인을 누르면 키를 지웁니다.', ui.ButtonSet.OK_CANCEL);
   if (r.getSelectedButton() !== ui.Button.OK) return;
   const k = r.getResponseText().trim();
